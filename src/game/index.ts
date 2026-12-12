@@ -38,9 +38,33 @@ export const SPEED_STEP_INTERVAL_MS = 30000;
 export const START_LIVES = 3;
 export const POINTS_PER_SORT = 10;
 
+/**
+ * R1: one call to `random` picks a destination via DESTINATIONS[Math.floor(r * 3)].
+ * A value outside [0, 1), NaN included, throws RangeError.
+ */
+function drawDestination(random: RandomSource): Destination {
+  const r = random();
+  if (!(r >= 0 && r < 1)) {
+    throw new RangeError(`random must return a value in [0, 1), got ${String(r)}`);
+  }
+  const destination = DESTINATIONS[Math.floor(r * DESTINATIONS.length)];
+  if (destination === undefined) {
+    throw new RangeError(`random value ${String(r)} maps to no destination`);
+  }
+  return destination;
+}
+
 export function createGame(random: RandomSource): GameState {
-  void random;
-  throw new Error("not implemented");
+  return {
+    suitcases: [{ id: 0, destination: drawDestination(random), position: 0 }],
+    diverters: [false, false, false],
+    lives: START_LIVES,
+    score: 0,
+    elapsedMs: 0,
+    speed: START_SPEED,
+    status: "playing",
+    events: [],
+  };
 }
 
 export function tick(state: GameState, dtMs: number, random: RandomSource): GameState {
