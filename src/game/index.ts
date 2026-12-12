@@ -168,7 +168,5 @@ export function toggleDiverter(state: GameState, index: number): GameState {
 }
 
 export function nextHighscore(previous: number, score: number): number {
-  void previous;
-  void score;
-  throw new Error("not implemented");
+  return Math.max(previous, score);
 }
