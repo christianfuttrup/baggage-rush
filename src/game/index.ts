@@ -70,24 +70,28 @@ function assertValidDt(dtMs: number): void {
   }
 }
 
+function spawnAt(elapsedMs: number, random: RandomSource): Suitcase {
+  return { id: elapsedMs / SPAWN_INTERVAL_MS, destination: drawDestination(random), position: 0 };
+}
+
 export function tick(state: GameState, dtMs: number, random: RandomSource): GameState {
   assertValidDt(dtMs);
-  void random;
 
-  const positions = state.suitcases.map((suitcase) => suitcase.position);
+  let suitcases: Suitcase[] = [...state.suitcases];
   let elapsedMs = state.elapsedMs;
 
   for (let step = 0; step < dtMs; step += 1) {
     const distance = speedAt(elapsedMs) / 1000;
-    for (let i = 0; i < positions.length; i += 1) {
-      positions[i] = (positions[i] ?? 0) + distance;
-    }
+    suitcases = suitcases.map((suitcase) => ({ ...suitcase, position: suitcase.position + distance }));
     elapsedMs += 1;
+    if (elapsedMs % SPAWN_INTERVAL_MS === 0) {
+      suitcases.push(spawnAt(elapsedMs, random));
+    }
   }
 
   return {
     ...state,
-    suitcases: state.suitcases.map((suitcase, i) => ({ ...suitcase, position: positions[i] ?? suitcase.position })),
+    suitcases,
     elapsedMs,
     speed: speedAt(elapsedMs),
     events: [],
