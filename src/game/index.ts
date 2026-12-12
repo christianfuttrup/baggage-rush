@@ -98,42 +98,58 @@ function outcomeOf(move: Move, diverters: GameState["diverters"]): GameEvent | u
   return undefined;
 }
 
-function step(state: GameState, random: RandomSource): GameState {
-  const distance = speedAt(state.elapsedMs) / 1000;
-  const moves: Move[] = state.suitcases.map((suitcase) => ({
+function moveAll(suitcases: readonly Suitcase[], distance: number): Move[] {
+  return suitcases.map((suitcase) => ({
     from: suitcase.position,
     suitcase: { ...suitcase, position: suitcase.position + distance },
   }));
-  const elapsedMs = state.elapsedMs + 1;
+}
 
-  let { lives, score, status } = state;
-  const events: GameEvent[] = [];
-  const resolved = new Set<number>();
-  const highestFirst = [...moves].sort((a, b) => b.suitcase.position - a.suitcase.position);
-  for (const move of highestFirst) {
+function highestFirst(moves: readonly Move[]): Move[] {
+  return [...moves].sort((a, b) => b.suitcase.position - a.suitcase.position);
+}
+
+type Outcomes = Pick<GameState, "lives" | "score" | "status" | "events">;
+
+function applyOutcome(outcomes: Outcomes, event: GameEvent): Outcomes {
+  const events = [...outcomes.events, event];
+  if (event.outcome === "correct") {
+    return { ...outcomes, score: outcomes.score + POINTS_PER_SORT, events };
+  }
+  const lives = Math.max(0, outcomes.lives - 1);
+  return { ...outcomes, lives, status: lives === 0 ? "over" : outcomes.status, events };
+}
+
+function resolveOutcomes(moves: readonly Move[], state: GameState): Outcomes {
+  let outcomes: Outcomes = { lives: state.lives, score: state.score, status: state.status, events: [] };
+  for (const move of highestFirst(moves)) {
     const event = outcomeOf(move, state.diverters);
-    if (event === undefined) {
-      continue;
-    }
-    resolved.add(event.suitcaseId);
-    events.push(event);
-    if (event.outcome === "correct") {
-      score += POINTS_PER_SORT;
-      continue;
-    }
-    lives = Math.max(0, lives - 1);
-    if (lives === 0) {
-      status = "over";
+    outcomes = event === undefined ? outcomes : applyOutcome(outcomes, event);
+    if (outcomes.status === "over") {
       break;
     }
   }
-  const suitcases = moves.map((move) => move.suitcase).filter((suitcase) => !resolved.has(suitcase.id));
+  return outcomes;
+}
 
-  if (status === "playing" && elapsedMs % SPAWN_INTERVAL_MS === 0) {
+function remainingSuitcases(moves: readonly Move[], events: readonly GameEvent[]): Suitcase[] {
+  const resolved = new Set(events.map((event) => event.suitcaseId));
+  return moves.map((move) => move.suitcase).filter((suitcase) => !resolved.has(suitcase.id));
+}
+
+function isSpawnMoment(elapsedMs: number): boolean {
+  return elapsedMs % SPAWN_INTERVAL_MS === 0;
+}
+
+function step(state: GameState, random: RandomSource): GameState {
+  const moves = moveAll(state.suitcases, speedAt(state.elapsedMs) / 1000);
+  const elapsedMs = state.elapsedMs + 1;
+  const outcomes = resolveOutcomes(moves, state);
+  const suitcases = remainingSuitcases(moves, outcomes.events);
+  if (outcomes.status === "playing" && isSpawnMoment(elapsedMs)) {
     suitcases.push(spawnAt(elapsedMs, random));
   }
-
-  return { ...state, suitcases, lives, score, elapsedMs, speed: speedAt(elapsedMs), status, events };
+  return { ...state, ...outcomes, suitcases, elapsedMs, speed: speedAt(elapsedMs) };
 }
 
 export function tick(state: GameState, dtMs: number, random: RandomSource): GameState {
