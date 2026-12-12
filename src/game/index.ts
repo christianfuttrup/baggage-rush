@@ -99,9 +99,13 @@ export function tick(state: GameState, dtMs: number, random: RandomSource): Game
 }
 
 export function toggleDiverter(state: GameState, index: number): GameState {
-  void state;
-  void index;
-  throw new Error("not implemented");
+  if (index !== 0 && index !== 1 && index !== 2) {
+    return state;
+  }
+  const [first, second, third] = state.diverters;
+  const flipped: [boolean, boolean, boolean] = [first, second, third];
+  flipped[index] = !flipped[index];
+  return { ...state, diverters: flipped };
 }
 
 export function nextHighscore(previous: number, score: number): number {
