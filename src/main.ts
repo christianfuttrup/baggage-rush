@@ -1,12 +1,25 @@
-// Entry point. Wires the pure game module (src/game/) to rendering (src/render/)
-// and input (src/input/). Placeholder until Phase 4.
+import { createGame, type GameState } from "./game/index";
+import { attachInput } from "./input/index";
+import { beltPositionOf, startRenderLoop } from "./render/index";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game");
-if (!canvas) throw new Error("Canvas #game not found");
-const ctx = canvas.getContext("2d");
-if (!ctx) throw new Error("2D context not available");
+if (canvas === null) {
+  throw new Error("Canvas #game not found");
+}
 
-ctx.fillStyle = "#eee";
-ctx.font = "32px system-ui, sans-serif";
-ctx.textAlign = "center";
-ctx.fillText("Baggage Rush", canvas.width / 2, canvas.height / 2);
+const random = Math.random;
+let state: GameState = createGame(random);
+const getState = (): GameState => state;
+const setState = (next: GameState): void => {
+  state = next;
+};
+
+attachInput({
+  keyTarget: window,
+  clickTarget: canvas,
+  beltPositionOf: (event) => beltPositionOf(canvas, event),
+  getState,
+  setState,
+  random,
+});
+startRenderLoop({ canvas, getState, setState, random });
