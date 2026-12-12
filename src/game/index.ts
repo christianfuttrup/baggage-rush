@@ -1,31 +1,28 @@
-// Public entry point of the game module (SPEC.md, "Public API").
-// Feature 1 (API skeleton): types and constants are final; functions are stubs.
-
 export type Destination = "CPH" | "LHR" | "AAR";
 export type Outcome = "correct" | "wrong" | "missed";
-export type RandomSource = () => number; // must return a value in [0, 1)
+export type RandomSource = () => number;
 
 export interface Suitcase {
-  readonly id: number; // 0, 1, 2, ... in spawn order
+  readonly id: number;
   readonly destination: Destination;
-  readonly position: number; // belt units, 0 at spawn
+  readonly position: number;
 }
 
 export interface GameEvent {
   readonly suitcaseId: number;
   readonly outcome: Outcome;
-  readonly gate?: number; // diverter/gate index 0..2; absent (not undefined) on 'missed'
+  readonly gate?: number;
 }
 
 export interface GameState {
   readonly suitcases: readonly Suitcase[];
-  readonly diverters: readonly [boolean, boolean, boolean]; // true = open
+  readonly diverters: readonly [boolean, boolean, boolean];
   readonly lives: number;
   readonly score: number;
-  readonly elapsedMs: number; // play time, always an integer
-  readonly speed: number; // current belt speed, units per second
+  readonly elapsedMs: number;
+  readonly speed: number;
   readonly status: "playing" | "over";
-  readonly events: readonly GameEvent[]; // outcomes from the most recent tick only
+  readonly events: readonly GameEvent[];
 }
 
 export const BELT_LENGTH = 1000;
@@ -38,10 +35,6 @@ export const SPEED_STEP_INTERVAL_MS = 30000;
 export const START_LIVES = 3;
 export const POINTS_PER_SORT = 10;
 
-/**
- * R1: one call to `random` picks a destination via DESTINATIONS[Math.floor(r * 3)].
- * A value outside [0, 1), NaN included, throws RangeError.
- */
 function drawDestination(random: RandomSource): Destination {
   const r = random();
   if (!(r >= 0 && r < 1)) {

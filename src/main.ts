@@ -1,6 +1,3 @@
-// Entry point. Wires the pure game module (src/game/) to rendering (src/render/)
-// and input (src/input/). Placeholder until Phase 4.
-
 const canvas = document.querySelector<HTMLCanvasElement>("#game");
 if (!canvas) throw new Error("Canvas #game not found");
 const ctx = canvas.getContext("2d");
