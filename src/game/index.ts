@@ -60,11 +60,38 @@ export function createGame(random: RandomSource): GameState {
   };
 }
 
+function speedAt(elapsedMs: number): number {
+  return START_SPEED + SPEED_STEP * Math.floor(elapsedMs / SPEED_STEP_INTERVAL_MS);
+}
+
+function assertValidDt(dtMs: number): void {
+  if (!Number.isInteger(dtMs) || dtMs < 0) {
+    throw new RangeError(`dtMs must be a non-negative integer, got ${String(dtMs)}`);
+  }
+}
+
 export function tick(state: GameState, dtMs: number, random: RandomSource): GameState {
-  void state;
-  void dtMs;
+  assertValidDt(dtMs);
   void random;
-  throw new Error("not implemented");
+
+  const positions = state.suitcases.map((suitcase) => suitcase.position);
+  let elapsedMs = state.elapsedMs;
+
+  for (let step = 0; step < dtMs; step += 1) {
+    const distance = speedAt(elapsedMs) / 1000;
+    for (let i = 0; i < positions.length; i += 1) {
+      positions[i] = (positions[i] ?? 0) + distance;
+    }
+    elapsedMs += 1;
+  }
+
+  return {
+    ...state,
+    suitcases: state.suitcases.map((suitcase, i) => ({ ...suitcase, position: positions[i] ?? suitcase.position })),
+    elapsedMs,
+    speed: speedAt(elapsedMs),
+    events: [],
+  };
 }
 
 export function toggleDiverter(state: GameState, index: number): GameState {
