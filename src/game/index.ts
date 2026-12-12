@@ -100,14 +100,18 @@ function outcomeOf(move: Move, diverters: GameState["diverters"]): GameEvent | u
 
 export function tick(state: GameState, dtMs: number, random: RandomSource): GameState {
   assertValidDt(dtMs);
+  if (state.status === "over") {
+    return { ...state, events: [] };
+  }
 
   let suitcases: Suitcase[] = [...state.suitcases];
   let elapsedMs = state.elapsedMs;
   let lives = state.lives;
   let score = state.score;
+  let status: GameState["status"] = "playing";
   const events: GameEvent[] = [];
 
-  for (let step = 0; step < dtMs; step += 1) {
+  for (let step = 0; step < dtMs && status === "playing"; step += 1) {
     const distance = speedAt(elapsedMs) / 1000;
     const moves: Move[] = suitcases.map((suitcase) => ({
       from: suitcase.position,
@@ -126,13 +130,17 @@ export function tick(state: GameState, dtMs: number, random: RandomSource): Game
       events.push(event);
       if (event.outcome === "correct") {
         score += POINTS_PER_SORT;
-      } else {
-        lives -= 1;
+        continue;
+      }
+      lives = Math.max(0, lives - 1);
+      if (lives === 0) {
+        status = "over";
+        break;
       }
     }
     suitcases = moves.map((move) => move.suitcase).filter((suitcase) => !resolved.has(suitcase.id));
 
-    if (elapsedMs % SPAWN_INTERVAL_MS === 0) {
+    if (status === "playing" && elapsedMs % SPAWN_INTERVAL_MS === 0) {
       suitcases.push(spawnAt(elapsedMs, random));
     }
   }
@@ -144,12 +152,13 @@ export function tick(state: GameState, dtMs: number, random: RandomSource): Game
     score,
     elapsedMs,
     speed: speedAt(elapsedMs),
+    status,
     events,
   };
 }
 
 export function toggleDiverter(state: GameState, index: number): GameState {
-  if (index !== 0 && index !== 1 && index !== 2) {
+  if (state.status === "over" || (index !== 0 && index !== 1 && index !== 2)) {
     return state;
   }
   const [first, second, third] = state.diverters;
