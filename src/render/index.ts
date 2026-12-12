@@ -21,39 +21,61 @@ export function beltPositionOf(canvas: HTMLCanvasElement, event: MouseEvent): nu
   return xToBelt(x);
 }
 
-export function startRenderLoop(bindings: RenderBindings): () => void {
-  const { canvas, getState, setState, random } = bindings;
+interface LoopState {
+  readonly highscore: number;
+  readonly flashes: readonly Flash[];
+  readonly previousTime: number | undefined;
+}
+
+function prepareContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const ctx = canvas.getContext("2d");
   if (ctx === null) {
     throw new Error("2D context not available");
   }
   canvas.width = LAYOUT.width;
   canvas.height = LAYOUT.height;
+  return ctx;
+}
 
-  let highscore = loadHighscore();
-  let flashes: Flash[] = [];
-  let previousTime: number | undefined;
+function liveFlashes(flashes: readonly Flash[], events: GameState["events"], now: number): Flash[] {
+  return [
+    ...flashes.filter((flash) => now - flash.startedAt < FLASH_MS),
+    ...events.map((event) => flashFor(event.outcome, event.gate, now)),
+  ];
+}
+
+function recordGameOver(highscore: number, before: GameState, after: GameState): number {
+  if (before.status === "over" || after.status === "playing") {
+    return highscore;
+  }
+  const next = nextHighscore(highscore, after.score);
+  saveHighscore(next);
+  return next;
+}
+
+function advance(bindings: RenderBindings, loop: LoopState, now: number): LoopState {
+  if (loop.previousTime === undefined) {
+    return { ...loop, previousTime: now };
+  }
+  const before = bindings.getState();
+  const after = tick(before, frameDelta(loop.previousTime, now), bindings.random);
+  bindings.setState(after);
+  return {
+    highscore: recordGameOver(loop.highscore, before, after),
+    flashes: liveFlashes(loop.flashes, after.events, now),
+    previousTime: now,
+  };
+}
+
+export function startRenderLoop(bindings: RenderBindings): () => void {
+  const ctx = prepareContext(bindings.canvas);
+  let loop: LoopState = { highscore: loadHighscore(), flashes: [], previousTime: undefined };
   let frameRequest = 0;
-
   const frame = (now: number): void => {
-    if (previousTime !== undefined) {
-      const before = getState();
-      const after = tick(before, frameDelta(previousTime, now), random);
-      setState(after);
-      flashes = [
-        ...flashes.filter((flash) => now - flash.startedAt < FLASH_MS),
-        ...after.events.map((event) => flashFor(event.outcome, event.gate, now)),
-      ];
-      if (before.status === "playing" && after.status === "over") {
-        highscore = nextHighscore(highscore, after.score);
-        saveHighscore(highscore);
-      }
-    }
-    previousTime = now;
-    drawFrame(ctx, { state: getState(), highscore, flashes, now });
+    loop = advance(bindings, loop, now);
+    drawFrame(ctx, { state: bindings.getState(), highscore: loop.highscore, flashes: loop.flashes, now });
     frameRequest = requestAnimationFrame(frame);
   };
-
   frameRequest = requestAnimationFrame(frame);
   return () => cancelAnimationFrame(frameRequest);
 }
