@@ -1,6 +1,6 @@
 # Draft: SPEC.md changes for the UI round
 
-Status: **draft for Christian**. Nothing here is in SPEC.md yet. SPEC.md stays the lead's to edit; once you have settled the decisions below, copy the accepted text in (or tell me which parts to apply).
+Status: **accepted by Christian, all seven decisions as proposed. Not yet applied to SPEC.md.** The protect-spec hook blocks agents from editing SPEC.md, so the accepted text is ready as a patch, `docs/spec-drafts/ui-round.patch`, for the lead to apply. In the patch the `[D1]` to `[D7]` markers are removed.
 
 Based on SPEC.md at `main` 7de6dc6 and screenshots of the deployed build (start, playing, game over).
 

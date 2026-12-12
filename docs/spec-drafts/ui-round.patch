@@ -1,0 +1,98 @@
+diff --git a/SPEC.md b/SPEC.md
+index 522ff05..b3ff20a 100644
+--- a/SPEC.md
++++ b/SPEC.md
+@@ -220,14 +220,46 @@ Every suitcase ends in exactly one of three outcomes, and it is removed from `su
+ - While `status === 'over'`, Space, Enter or a click calls `createGame(Math.random)`. Input does nothing else while the game is over.
+ - There is no pause.
+ 
+-### Render layer (required content; the look is the developer's choice)
++### Render layer
++
++Colours, fonts and shapes are the developer's choice. Everything in this list is required and is checked in review against the smoke-test screenshots. All sizes are at the canvas's own size of 960 x 540 px.
++
++**Content**
+ 
+ - The belt, with each suitcase drawn at its position showing its destination code.
+-- Each gate labelled with its destination code.
+-- Each diverter showing open or closed clearly, plus its key number (1 to 3).
+-- Lives, score and highscore always visible.
++- Each gate labelled with its destination code and its gate number.
++- Each diverter showing its key number (1 to 3) and whether it is open or closed.
++- Lives, score, highscore and speed always visible while playing.
+ - Brief, distinct feedback for correct, wrong and missed outcomes, from the current tick's `events`.
+ - A game-over overlay with the final score, the highscore and the restart hint.
++
++**Legibility**
++
++- The destination code on a suitcase is at least 22 px tall, and the suitcase is at least 72 x 40 px.
++- A suitcase uses its destination's gate colour and also shows the code as text. Colour is never the only cue.
++- Open and closed diverters differ in shape and in a text label, not only in colour.
++- Lives are shown as 3 icons, with lost lives drawn as visibly empty icons. At 0 lives all 3 are empty. No other symbol (such as an ellipsis) stands in for a number of lives.
++
++**Layout**
++
++- Every element is fully inside the canvas, with at least 16 px of margin.
++- Each gate sits directly below its diverter. The gap between the bottom of the belt and the top of a gate box is at most 100 px.
++- No text overlaps another text or a suitcase, except the game-over overlay described below.
++
++**Feedback**
++
++- Each outcome shows a short text at the place it happened: `+10` for correct and `Wrong` for wrong at that gate, `Missed` for a miss at the end of the belt.
++- The three outcomes differ in text and in colour.
++- Feedback stays visible for 800 ms of play time after its tick, then disappears. It does not move or fade.
++- Feedback that is still visible when the game ends stays visible on the frozen board under the overlay.
++
++**Game-over overlay**
++
++- The overlay title, final score, highscore and restart hint sit on an opaque panel. No part of the board shows through or behind that text.
++- The board stays visible, dimmed, around the panel, so the final situation can still be seen (user story 25).
++
++**Frame loop and storage**
++
+ - The frame loop rounds each `dtMs` to an integer and clamps it to at most 100 ms before calling `tick`.
+ - Highscore storage follows R7.
+ 
+@@ -244,6 +276,17 @@ Every suitcase ends in exactly one of three outcomes, and it is removed from `su
+ 9. **Input layer.**
+ 10. **Render layer and wiring**, including highscore storage.
+ 
++### Feature order for the UI round (one PR each, merged at its gate)
++
++0. **Smoke test** (test author, before any UI change). See Testing Decisions.
++1. **Game-over overlay** on an opaque panel.
++2. **Lives** as 3 icons with empty icons for lost lives.
++3. **Layout and suitcase size**, including the gap to the gates.
++4. **Feedback** text, colours and the 800 ms duration.
++
++Each PR's description includes the smoke-test screenshots before and after.
++Branches are not stacked: each PR starts from `main` after the previous one is merged.
++
+ ## Testing Decisions
+ 
+ - **One seam.** All automated tests go through the public entry point: `createGame`, `tick`, `toggleDiverter`, `nextHighscore`, and the exported types and constants. No test imports anything else from the game module.
+@@ -255,7 +298,14 @@ Every suitcase ends in exactly one of three outcomes, and it is removed from `su
+ - **Boundary tests** to include: a spawn at exactly a multiple of 2000, the speed step at exactly 30 000, game over and a spawn at the same instant, several outcomes in one step, and invalid `dtMs` and `random` values. Since `elapsedMs` is an integer, all of these can be exact.
+ - **Position-based moments need a margin.** Positions build up in floating point, so the exact millisecond at which a suitcase reaches a diverter or 1000 can fall one step either side of the hand-calculated value. For example, 2500 steps of 0.1 may not sum to exactly 250. Tests check crossings and misses at least 2 ms before and after the calculated moment, never at the exact millisecond.
+ - **One test file per rule**, so each PR in the feature order has a clear target: `r1-spawning`, `r2-movement`, `r3-diverters`, `r4-sorting`, `r5-lives`, `r6-speed`, `r7-score`, plus one for the API shape and `createGame`. A PR is done when its file is green and every earlier file stays green.
+-- **Modules not unit-tested:** input and render. They are reviewed against the checklists above.
++- **Modules not unit-tested:** input and render. They are reviewed against the checklists above, using the screenshots from a browser smoke test.
++- **Browser smoke test.** One Playwright test in `tests/e2e/smoke.e2e.ts`, written by the test author from this spec alone. It builds the app, opens it in Chromium at 960 x 540 with a device scale factor of 2, and:
++  - fails on any page error or console error;
++  - saves screenshots at start, while playing with one diverter open, and at game over;
++  - checks that keys 1 to 3 change what is drawn, and that Space restarts after game over.
++  It does not compare pixels against stored images, because fonts differ between machines. The screenshots are for review, not for assertions.
++  It runs with `npm run test:e2e` and in CI as its own job, which uploads the screenshots.
++  The file name ends in `.e2e.ts` so Vitest's `tests/**/*.test.ts` pattern does not pick it up, and it sits under `tests/` so the protection hook covers it.
+ - **Prior art:** none yet. Vitest is configured for `tests/**/*.test.ts` in a Node environment. The test folder is empty, and `passWithNoTests` should be removed once tests exist.
+ 
+ ## Out of Scope
+@@ -269,7 +319,7 @@ Every suitcase ends in exactly one of three outcomes, and it is removed from `su
+ - Pause
+ - Points that scale with speed, and score penalties
+ - Online leaderboards and accounts
+-- New runtime dependencies
++- New runtime dependencies. The only allowed new dev dependency is `@playwright/test`, for the browser smoke test.
+ 
+ ## Further Notes
+ 
