@@ -31,46 +31,51 @@ export function diverterNear(beltPosition: number): number | undefined {
   return index >= 0 ? index : undefined;
 }
 
+type Command = GameState | undefined;
+
+function keyCommand(state: GameState, code: string, random: RandomSource): Command {
+  if (state.status === "over") {
+    return RESTART_KEYS.has(code) ? createGame(random) : undefined;
+  }
+  const index = diverterForKey(code);
+  return index === undefined ? undefined : toggleDiverter(state, index);
+}
+
+function clickCommand(state: GameState, beltPosition: number, random: RandomSource): Command {
+  if (state.status === "over") {
+    return createGame(random);
+  }
+  const index = diverterNear(beltPosition);
+  return index === undefined ? undefined : toggleDiverter(state, index);
+}
+
+function keyHandler({ getState, setState, random }: InputBindings): (event: KeyboardEvent) => void {
+  return (event) => {
+    const next = event.repeat ? undefined : keyCommand(getState(), event.code, random);
+    if (next === undefined) {
+      return;
+    }
+    event.preventDefault();
+    setState(next);
+  };
+}
+
+function clickHandler({ getState, setState, beltPositionOf, random }: InputBindings): (event: MouseEvent) => void {
+  return (event) => {
+    const next = clickCommand(getState(), beltPositionOf(event), random);
+    if (next !== undefined) {
+      setState(next);
+    }
+  };
+}
+
 export function attachInput(bindings: InputBindings): () => void {
-  const { keyTarget, clickTarget, beltPositionOf, getState, setState, random } = bindings;
-
-  const restart = (): void => setState(createGame(random));
-
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.repeat) {
-      return;
-    }
-    const state = getState();
-    if (state.status === "over") {
-      if (RESTART_KEYS.has(event.code)) {
-        event.preventDefault();
-        restart();
-      }
-      return;
-    }
-    const index = diverterForKey(event.code);
-    if (index !== undefined) {
-      event.preventDefault();
-      setState(toggleDiverter(state, index));
-    }
-  };
-
-  const onClick = (event: MouseEvent): void => {
-    const state = getState();
-    if (state.status === "over") {
-      restart();
-      return;
-    }
-    const index = diverterNear(beltPositionOf(event));
-    if (index !== undefined) {
-      setState(toggleDiverter(state, index));
-    }
-  };
-
-  keyTarget.addEventListener("keydown", onKeyDown);
-  clickTarget.addEventListener("click", onClick);
+  const onKeyDown = keyHandler(bindings);
+  const onClick = clickHandler(bindings);
+  bindings.keyTarget.addEventListener("keydown", onKeyDown);
+  bindings.clickTarget.addEventListener("click", onClick);
   return () => {
-    keyTarget.removeEventListener("keydown", onKeyDown);
-    clickTarget.removeEventListener("click", onClick);
+    bindings.keyTarget.removeEventListener("keydown", onKeyDown);
+    bindings.clickTarget.removeEventListener("click", onClick);
   };
 }

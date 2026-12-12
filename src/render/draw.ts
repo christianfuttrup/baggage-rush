@@ -115,38 +115,50 @@ function drawBelt(ctx: CanvasRenderingContext2D): void {
   text(ctx, "END", LAYOUT.beltRight + 3, LAYOUT.beltBottom + 26, 14, COLORS.muted);
 }
 
+function drawChute(ctx: CanvasRenderingContext2D, x: number): void {
+  ctx.fillStyle = COLORS.chute;
+  ctx.fillRect(x - 24, LAYOUT.beltBottom + 3, 48, LAYOUT.gateTop - LAYOUT.beltBottom - 3);
+}
+
+function drawPaddle(ctx: CanvasRenderingContext2D, x: number, open: boolean): void {
+  ctx.strokeStyle = open ? COLORS.open : COLORS.closed;
+  ctx.lineWidth = 8;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  if (open) {
+    ctx.moveTo(x - 30, LAYOUT.beltTop + 4);
+    ctx.lineTo(x + 6, LAYOUT.beltBottom + 40);
+  } else {
+    ctx.moveTo(x - 30, LAYOUT.beltBottom + 8);
+    ctx.lineTo(x + 30, LAYOUT.beltBottom + 8);
+  }
+  ctx.stroke();
+}
+
+function drawKeyLabel(ctx: CanvasRenderingContext2D, x: number, index: number, open: boolean): void {
+  const color = open ? COLORS.open : COLORS.closed;
+  ctx.fillStyle = color;
+  ctx.fillRect(x - 18, LAYOUT.beltTop - 62, 36, 36);
+  text(ctx, String(index + 1), x, LAYOUT.beltTop - 44, 22, COLORS.background);
+  text(ctx, open ? "OPEN" : "CLOSED", x, LAYOUT.beltTop - 14, 12, color);
+}
+
+function drawGate(ctx: CanvasRenderingContext2D, x: number, index: number): void {
+  const destination = DESTINATIONS[index] ?? "CPH";
+  ctx.fillStyle = DESTINATION_COLORS[destination];
+  ctx.fillRect(x - LAYOUT.gateWidth / 2, LAYOUT.gateTop, LAYOUT.gateWidth, LAYOUT.gateHeight);
+  text(ctx, destination, x, LAYOUT.gateTop + LAYOUT.gateHeight / 2, 26, COLORS.text);
+  text(ctx, `Gate ${index + 1}`, x, LAYOUT.gateTop + LAYOUT.gateHeight + 18, 14, COLORS.muted);
+}
+
 function drawGatesAndDiverters(ctx: CanvasRenderingContext2D, diverters: GameState["diverters"]): void {
   DIVERTER_POSITIONS.forEach((position, index) => {
     const x = beltToX(position);
     const open = diverters[index] === true;
-    const color = open ? COLORS.open : COLORS.closed;
-    const destination = DESTINATIONS[index] ?? "CPH";
-
-    ctx.fillStyle = COLORS.chute;
-    ctx.fillRect(x - 24, LAYOUT.beltBottom + 3, 48, LAYOUT.gateTop - LAYOUT.beltBottom - 3);
-
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 8;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    if (open) {
-      ctx.moveTo(x - 30, LAYOUT.beltTop + 4);
-      ctx.lineTo(x + 6, LAYOUT.beltBottom + 40);
-    } else {
-      ctx.moveTo(x - 30, LAYOUT.beltBottom + 8);
-      ctx.lineTo(x + 30, LAYOUT.beltBottom + 8);
-    }
-    ctx.stroke();
-
-    ctx.fillStyle = color;
-    ctx.fillRect(x - 18, LAYOUT.beltTop - 62, 36, 36);
-    text(ctx, String(index + 1), x, LAYOUT.beltTop - 44, 22, COLORS.background);
-    text(ctx, open ? "OPEN" : "CLOSED", x, LAYOUT.beltTop - 14, 12, color);
-
-    ctx.fillStyle = DESTINATION_COLORS[destination];
-    ctx.fillRect(x - LAYOUT.gateWidth / 2, LAYOUT.gateTop, LAYOUT.gateWidth, LAYOUT.gateHeight);
-    text(ctx, destination, x, LAYOUT.gateTop + LAYOUT.gateHeight / 2, 26, COLORS.text);
-    text(ctx, `Gate ${index + 1}`, x, LAYOUT.gateTop + LAYOUT.gateHeight + 18, 14, COLORS.muted);
+    drawChute(ctx, x);
+    drawPaddle(ctx, x, open);
+    drawKeyLabel(ctx, x, index, open);
+    drawGate(ctx, x, index);
   });
 }
 
