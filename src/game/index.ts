@@ -74,16 +74,64 @@ function spawnAt(elapsedMs: number, random: RandomSource): Suitcase {
   return { id: elapsedMs / SPAWN_INTERVAL_MS, destination: drawDestination(random), position: 0 };
 }
 
+interface Move {
+  readonly from: number;
+  readonly suitcase: Suitcase;
+}
+
+function gateTaken(move: Move, diverters: GameState["diverters"]): number {
+  return DIVERTER_POSITIONS.findIndex(
+    (position, gate) => diverters[gate] === true && move.from < position && position <= move.suitcase.position,
+  );
+}
+
+function outcomeOf(move: Move, diverters: GameState["diverters"]): GameEvent | undefined {
+  const { suitcase } = move;
+  const gate = gateTaken(move, diverters);
+  if (gate >= 0) {
+    const outcome: Outcome = DESTINATIONS[gate] === suitcase.destination ? "correct" : "wrong";
+    return { suitcaseId: suitcase.id, outcome, gate };
+  }
+  if (suitcase.position >= BELT_LENGTH) {
+    return { suitcaseId: suitcase.id, outcome: "missed" };
+  }
+  return undefined;
+}
+
 export function tick(state: GameState, dtMs: number, random: RandomSource): GameState {
   assertValidDt(dtMs);
 
   let suitcases: Suitcase[] = [...state.suitcases];
   let elapsedMs = state.elapsedMs;
+  let lives = state.lives;
+  let score = state.score;
+  const events: GameEvent[] = [];
 
   for (let step = 0; step < dtMs; step += 1) {
     const distance = speedAt(elapsedMs) / 1000;
-    suitcases = suitcases.map((suitcase) => ({ ...suitcase, position: suitcase.position + distance }));
+    const moves: Move[] = suitcases.map((suitcase) => ({
+      from: suitcase.position,
+      suitcase: { ...suitcase, position: suitcase.position + distance },
+    }));
     elapsedMs += 1;
+
+    const resolved = new Set<number>();
+    const highestFirst = [...moves].sort((a, b) => b.suitcase.position - a.suitcase.position);
+    for (const move of highestFirst) {
+      const event = outcomeOf(move, state.diverters);
+      if (event === undefined) {
+        continue;
+      }
+      resolved.add(event.suitcaseId);
+      events.push(event);
+      if (event.outcome === "correct") {
+        score += POINTS_PER_SORT;
+      } else {
+        lives -= 1;
+      }
+    }
+    suitcases = moves.map((move) => move.suitcase).filter((suitcase) => !resolved.has(suitcase.id));
+
     if (elapsedMs % SPAWN_INTERVAL_MS === 0) {
       suitcases.push(spawnAt(elapsedMs, random));
     }
@@ -92,9 +140,11 @@ export function tick(state: GameState, dtMs: number, random: RandomSource): Game
   return {
     ...state,
     suitcases,
+    lives,
+    score,
     elapsedMs,
     speed: speedAt(elapsedMs),
-    events: [],
+    events,
   };
 }
 
