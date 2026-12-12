@@ -20,6 +20,14 @@ Comments are banned by default. Comments in the codebase mislead agents: they go
 - Directives the toolchain needs (for example `/// <reference types="..." />`) are not comments under this rule.
 - When you touch a file that has comments breaking this rule, remove them in the same change.
 
+## Function size
+Christian prefers small, well-named helpers over long functions, to keep cognitive complexity low.
+- Each function does one thing, and its name says what.
+- Aim for functions under about 20 lines, with at most one level of loop or branch nesting.
+- If a block needs a blank line or a mental label to explain it, extract it into a named helper instead.
+- Prefer early returns over nested conditions, and avoid flag variables that steer a long loop.
+- When you touch a function that breaks this rule, split it in the same change.
+
 ## Workflow
 - One feature per branch. Small diffs.
 - Before saying a task is done, run `npm run typecheck` and `npm test` and paste the summary.
